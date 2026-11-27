@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+rural_logistics.db
+.env
+env
+backend/env
+node_modules/
+.expo/
+dist/

@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "GraminLogix Agent 1",
+    "slug": "rural-logistics-agent1",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["ios", "android", "web"],
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow GraminLogix to capture your workshop pickup coordinates."
+        }
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Allow GraminLogix to record voice shipment requests in English or Telugu."
+        }
+      ]
+    ]
+  }
+}
