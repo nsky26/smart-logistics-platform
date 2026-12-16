@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RuralLogix — Simple Delivery & Route Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="page-wrap">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="logo">🚚</div>
+        <div>
+          <h1 data-i18n="brandTitle">RuralLogix</h1>
+          <p data-i18n="brandSub">Simple Village-to-City Delivery Planner</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button class="lang-btn active" onclick="setLanguage('en', this)">English</button>
+          <button class="lang-btn" onclick="setLanguage('te', this)">తెలుగు</button>
+          <button class="lang-btn" onclick="setLanguage('hi', this)">हिन्दी</button>
+        </div>
+        <span class="status-pill" id="systemStatusPill">● System Ready</span>
+        <a href="/docs" target="_blank" class="link-subtle" data-i18n="apiDocs">API Docs</a>
+      </div>
+    </header>
+
+    <!-- Simple 4-Step Progress Bar -->
+    <div class="stepper">
+      <div class="step active" id="step-1">
+        <span class="step-num">1</span>
+        <span data-i18n="step1">Enter Delivery</span>
+      </div>
+      <div class="step-line"></div>
+      <div class="step" id="step-2">
+        <span class="step-num">2</span>
+        <span data-i18n="step2">Pick Route &amp; Price</span>
+      </div>
+      <div class="step-line"></div>
+      <div class="step" id="step-3">
+        <span class="step-num">3</span>
+        <span data-i18n="step3">Approve Dispatch</span>
+      </div>
+      <div class="step-line"></div>
+      <div class="step" id="step-4">
+        <span class="step-num">4</span>
+        <span data-i18n="step4">Live Tracking</span>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Layout -->
+    <div class="grid-main">
+      <!-- LEFT: Guided Actions -->
+      <div class="col-left">
+        <!-- Card 1: What are you sending? -->
+        <section class="card">
+          <div class="card-title">
+            <span class="badge-step" data-i18n="badgeStep1">Step 1</span>
+            <h2 data-i18n="card1Title">What would you like to send?</h2>
+          </div>
+          <p class="helper-text" data-i18n="card1Help">Choose a quick example below or type your own delivery request.</p>
+
+          <div class="quick-pills">
+            <button class="pill-btn active" onclick="selectScenario('vja_gnt_tnl', this)" data-i18n="pill3Stop">
+              🌶️ Vijayawada → Guntur &amp; Tenali (3 Stops)
+            </button>
+            <button class="pill-btn" onclick="selectScenario('disambig', this)" data-i18n="pillDup">
+              📍 Duplicate Village Test (Gollapudi)
+            </button>
+            <button class="pill-btn" onclick="selectScenario('narrow_road', this)" data-i18n="pillNarrow">
+              🚜 Narrow Village Road (Pedakakani)
+            </button>
+          </div>
+
+          <div class="input-box">
+            <label for="plainMessage" data-i18n="noteLabel">Your Delivery Note (Optional)</label>
+            <textarea id="plainMessage" rows="2"></textarea>
+          </div>
+
+          <button class="btn-main" id="btnFindRoutes" onclick="findBestRoutes()" data-i18n="btnFind">
+            Find Best Route &amp; Price →
+          </button>
+        </section>
+
+        <!-- Card 2: Route & Price Summary (Shown after Step 1) -->
+        <section class="card hidden" id="cardRouteResult">
+          <div class="card-title">
+            <span class="badge-step" data-i18n="badgeStep2">Step 2</span>
+            <h2 data-i18n="card2Title">Best Route &amp; Price Found</h2>
+          </div>
+
+          <!-- Friendly Notice / Warning Box (for disambiguation or narrow roads) -->
+          <div class="notice-box hidden" id="friendlyNotice"></div>
+
+          <!-- Summary Numbers -->
+          <div class="summary-stats hidden" id="summaryStats">
+            <div class="stat">
+              <div class="stat-label" data-i18n="statDistLabel">Total Distance</div>
+              <div class="stat-val" id="statDist">--</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label" data-i18n="statTimeLabel">Estimated Time</div>
+              <div class="stat-val" id="statTime">--</div>
+            </div>
+            <div class="stat highlight">
+              <div class="stat-label" data-i18n="statPriceLabel">Total Price (with GST)</div>
+              <div class="stat-val" id="statPrice">--</div>
+            </div>
+          </div>
+
+          <div class="plain-summary hidden" id="plainSummary"></div>
+
+          <!-- Step 3: Approve Button -->
+          <div class="action-area hidden" id="dispatchActionArea">
+            <div class="checkbox-row">
+              <input type="checkbox" id="chkEway" checked />
+              <label for="chkEway" data-i18n="chkConfirm">e-Way Bill &amp; Local Road Confirmed</label>
+            </div>
+            <button class="btn-green" id="btnApprove" onclick="approveAndTrack()" data-i18n="btnApprove">
+              ✓ Approve &amp; Start Live Tracking
+            </button>
+          </div>
+        </section>
+
+        <!-- Card 3: Live Tracking (Shown after Step 3) -->
+        <section class="card hidden" id="cardTracking">
+          <div class="card-title">
+            <span class="badge-step green" data-i18n="badgeStep4">Step 4</span>
+            <h2 data-i18n="card3Title">Live Truck Status</h2>
+          </div>
+          <div class="tracking-banner" id="trackingBanner">
+            <strong data-i18n="statusWord">Status:</strong> <span id="trackingStatusText"></span>
+          </div>
+          <p class="helper-text" id="trackingDetail"></p>
+          <div class="btn-group">
+            <button class="btn-outline" onclick="simulatePing(16.4307, 80.5525, 40)" data-i18n="btnPing">
+              📍 Update Truck Location
+            </button>
+            <button class="btn-outline warn" onclick="simulateSignalLoss()" data-i18n="btnLostGps">
+              📶 Test Lost GPS Signal
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- RIGHT: Live OpenStreetMap & Stop Timeline -->
+      <div class="col-right">
+        <section class="card map-card">
+          <div class="card-header-row">
+            <h2 data-i18n="mapTitle">Live Route Map</h2>
+            <span class="map-legend" data-i18n="mapLegend">● Start &nbsp; ● Stops</span>
+          </div>
+          <div id="simpleMap" class="map-box"></div>
+          <div class="stops-timeline" id="stopsTimeline">
+            <p class="helper-text center" data-i18n="mapEmpty">Click "Find Best Route &amp; Price" to see your stops on the map.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Subtle Footer -->
+    <footer class="footer">
+      <span data-i18n="footerPowered">Powered by 7 Coordinated Logistics Agents</span>
+      <button class="link-btn" onclick="toggleTechDetails()" data-i18n="btnTechToggle">Show/Hide Technical Summary</button>
+    </footer>
+
+    <div class="card hidden" id="techSummaryCard">
+      <h3 data-i18n="techTitle">System Health &amp; Activity</h3>
+      <p id="techHealthText" class="helper-text">Loading...</p>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

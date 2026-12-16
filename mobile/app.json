@@ -5,7 +5,11 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "platforms": ["ios", "android", "web"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "plugins": [
       [
         "expo-location",
@@ -18,7 +22,8 @@
         {
           "microphonePermission": "Allow GraminLogix to record voice shipment requests in English or Telugu."
         }
-      ]
+      ],
+      "expo-asset"
     ]
   }
 }

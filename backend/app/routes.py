@@ -17,6 +17,24 @@ from app.stt import transcribe_audio
 router = APIRouter(prefix="/api/v1", tags=["agent1"])
 
 
+def _inline_schema(model_cls) -> dict[str, Any]:
+    """Return a JSON schema with $defs inlined so Swagger UI resolves all nested types."""
+    raw = model_cls.model_json_schema()
+    defs = raw.pop("$defs", {})
+
+    def _resolve(node: Any) -> Any:
+        if isinstance(node, dict):
+            if "$ref" in node:
+                ref_name = node["$ref"].split("/")[-1]
+                return _resolve(defs.get(ref_name, {}))
+            return {k: _resolve(v) for k, v in node.items()}
+        if isinstance(node, list):
+            return [_resolve(item) for item in node]
+        return node
+
+    return _resolve(raw)
+
+
 def _check_idempotency(
     db: Session,
     session_id: str,
@@ -52,7 +70,50 @@ def _save_idempotency(
     db.commit()
 
 
-@router.post("/agent/intake", response_model=AgentResponse)
+@router.post(
+    "/agent/intake",
+    response_model=AgentResponse,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": _inline_schema(IntakeRequest),
+                    "example": {
+                        "session_id": "demo_sess_001",
+                        "client_request_id": "req_001",
+                        "business_id": "BUS_042",
+                        "preferred_language": "te-en",
+                        "input_mode": "chat",
+                        "device_gps": {
+                            "lat": 16.3422,
+                            "lng": 80.4914,
+                            "accuracy_meters": 15.0,
+                            "is_at_pickup_location": True,
+                        },
+                        "raw_text": "Rendu wooden tables Vijayawada ki repu pampali",
+                    },
+                },
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["session_id", "client_request_id", "business_id"],
+                        "properties": {
+                            "session_id": {"type": "string"},
+                            "client_request_id": {"type": "string"},
+                            "business_id": {"type": "string"},
+                            "preferred_language": {"type": "string", "default": "te-en"},
+                            "input_mode": {"type": "string", "default": "voice"},
+                            "device_gps": {"type": "string", "description": "JSON string of DeviceGPS"},
+                            "raw_text": {"type": "string"},
+                            "audio_file": {"type": "string", "format": "binary"},
+                        },
+                    }
+                },
+            },
+        }
+    },
+)
 async def agent_intake(
     request: Request,
     db: Session = Depends(get_db),
